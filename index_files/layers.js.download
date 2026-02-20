@@ -1,0 +1,268 @@
+/**
+ * Obsługa warstw
+ * @author Paweł Talacha <pawel@talacha.info>
+ * wersja 2015-04-11
+ */
+var layer = {
+	
+	/**
+	 * Tłumaczenia nazw przycisków
+	 * Powinny znajdować się w widoku jako text elementów o ID msg_layer_close, msg_layer_confirm, msg_layer_cancel
+	 */
+	msg_close: null,
+	msg_confirm: null,
+	msg_cancel: null,
+	
+	/**
+	 * Domyślna szerokość warstwy (w pikselach)
+	 */
+	defaultWidth: 500,
+	
+	/**
+	 * Aktualna wartość szerokości warstwy (piksele)
+	 */
+	width: 500,
+	
+	/**
+	 * Domyślna wartość marginesu górnego (w pikselach) dla warstwy, jeśli jest "fixed"
+	 */
+	fixedTopMargin: 20,
+	
+	/**
+	 * Domyślna wartość dla "fixed" (false = auto, true - bierze z fixedTopMargin)
+	 */
+	defaultIsFixed: false,
+	
+	/**
+	 * Aktualna wartość dla "dixed" (false = auto, true - bierze z fixedTopMargin)
+	 */
+	isFixed: false,
+	
+	/**
+	 * Domyślna maksymalna wysokość warstwy
+	 */
+	defaultMaxHeight: null,
+	
+	/**
+	 * Maksymalna wysokość warstwy; null - automatycznie; konkretna wartość dodaje suwak pionowy po przekroczeniu
+	 */
+	maxHeight: null,
+	
+	/**
+	 * Czy użyte powinny być domyślne parametry warstwy 
+	 */
+	isDefaultParams: true,
+	
+
+	/**
+	 * Przechowywanie statusu okna dla sprawdzenia czy otwarte
+	 * @author Dawid Pych
+	 */
+	isOpen: false,
+
+	/**
+	 * Ładowanie tłumaczń przy pierwszym wywołaniu
+	 * @param {String} name Nazwa tłumaczenia
+	 */
+	getLabel: function(name) {
+		if (name === "close" || name === "confirm" || name === "cancel") {
+			var label = "msg_" + name;
+			if (window["layer"][label] === null) {
+				var div = "#msg_layer_" + name;
+				window["layer"][label] = $(div).text();
+			}
+			return window["layer"][label];
+		}
+		return "button";
+	},
+	
+	/**
+	 * Ustawienie parametrów wyglądu warstwy
+     * @param {Number} width Szerokość warstwy w pikselach - domyślnie: 500
+     * @param {String} isFixed Położenie warstwy od góry strony - domyślnie automatyczne
+     * @param {Number} maxHeight Maksymalna wysokość warstwy
+	 */
+	setParams: function(width, isFixed, maxHeight) {
+		width = parseInt(width);
+		maxHeight = parseInt(maxHeight);
+
+		if (width !== undefined && width !== null && !isNaN(width)) this.width = width;
+		if (isFixed !== undefined && isFixed !== null) this.isFixed = true;
+		if (maxHeight !== undefined && maxHeight !== null && !isNaN(maxHeight)) this.maxHeight = maxHeight;
+		
+		this.isDefaultParams = false;
+	},
+
+    /**
+     * Ukrywanie paska tytułu
+     * @param hide
+     */
+    hideTitle: function(hide) {
+        if(hide === true) {
+            $('#statementLayerHeader').hide();
+        } else {
+            $('#statementLayerHeader').show();
+        }
+    },
+
+    /**
+     * Ustawianie warstwy komunikatu
+     * @param {String} msg Treść komunikatu
+     * @param {String} type Typ komunikatu (error/alert)
+     * @param {String} title Tytuł komunikatu
+     * @param {Array} buttons Tablica przycisków w postaci inputów html
+     */
+    set: function(msg, type, title, buttons) {
+        if (msg !== undefined && msg !== null) {
+			var scrollContainer = "<div id='layerSliderContent' style='";
+			if (this.maxHeight !== null) scrollContainer += "height: "+this.maxHeight+"px; ";
+			scrollContainer += "overflow-y: auto; overflow-x: hidden;'>" + msg + "</div>";
+        	$('#statementLayerContent').html(scrollContainer);
+        }
+        switch(type) {
+            case 'error':
+            	$('.layerHeader').removeClass("alert");
+            	$('.layerHeader').removeClass("normal");
+                $('.layerHeader').addClass("error");
+                $('#statementLayerCloseBtn').html('<i class="fa fa-times" aria-hidden="true"></i>');
+                break;
+            case 'alert':
+            	$('.layerHeader').removeClass("error");
+            	$('.layerHeader').removeClass("normal");
+                $('.layerHeader').addClass("alert");
+                $('#statementLayerCloseBtn').html('<i class="fa fa-times" aria-hidden="true"></i>');
+                break;
+            default:
+            	$('.layerHeader').removeClass("error");
+            	$('.layerHeader').removeClass("alert");
+                $('.layerHeader').addClass("normal");
+                $('#statementLayerCloseBtn').html('<i class="fa fa-times" aria-hidden="true"></i>');
+                break;
+        }
+        if (title !== undefined && title !== null) $('#statementLayerTitle').html(title);
+
+        $('#statementLayerFooter').html('');
+        if (buttons !== undefined && buttons !== null) {
+            var buttonsLength = buttons.length;
+            for (var i=0; i<buttonsLength; i++) {
+                $('#statementLayerFooter').append(buttons[i]);
+            }
+        }
+        else {
+            var button = "<button class=\"btn btn-default\" onclick=\"layer.hide(); return false; \">"+this.getLabel("close")+"</button>";
+            $('#statementLayerFooter').append(button);
+        }
+        this.show();
+    },
+
+    /**
+     * Wyświetlanie warstwy
+     */
+    show: function() {
+		var windowWidth = $(window).width();
+    	this.isOpen = true;
+
+    	var layerPop = $('#statementLayerPopup');
+    	layerPop.css("width", (windowWidth <= this.width ? windowWidth : this.width) +'px');
+    	if (layerPop.css("height") !== undefined) layerPop.css("height", "");
+		
+		var layerHeight = layerPop.height()+22;
+		var viewportHeight = $(window).height();
+		if (layerHeight >= viewportHeight) {
+			layerHeight = viewportHeight - 30;
+			if (this.isFixed) layerHeight -= this.fixedTopMargin;
+			$("#layerSliderContent").height((layerHeight-130) + "px");
+		}
+		/* jezeli element layerSliderContent ma tylko jedno dziecko o stałym rozmiarze to dociągamy jego rozmiar
+		 * do rozmiaru elementu nadrzędnego - 10 
+		 * gdyby element layerSliderContent miał rozmiar mniejszy niz 100 to nic nie robimy
+		 */
+		if ($("#layerSliderContent").css("height") !== undefined 
+				&& $("#layerSliderContent").height() > 100
+				&& $("#layerSliderContent").children().length === 1
+				&& $("#layerSliderContent").children().first().css("height") !== undefined) {			
+			$("#layerSliderContent").children().height(($("#layerSliderContent").height()-10) + "px");
+		}
+		
+		if (this.isFixed) layerPop.css("top", this.fixedTopMargin + "px");
+		else layerPop.css("top", viewportHeight/2 - layerHeight/2);
+
+		if (windowWidth > this.width) {
+			windowWidth = windowWidth/2 - this.width/2;
+		} else {
+			windowWidth = 0;
+		}
+
+        layerPop.css('left', windowWidth+'px');
+
+        $('#overlayLayer').fadeIn('fast');
+        layerPop.fadeIn('slow');
+        
+        //przywracamy domyślne ustawienia po wyświetleniu warstwy
+        if (!this.isDefaultParams) {
+        	this.width = this.defaultWidth;
+        	this.maxHeight = this.defaultMaxHeight;
+        	this.isFixed = this.defaultIsFixed;
+        }
+    },
+
+    /**
+     * Ukrywanie warstwy
+     */
+    hide: function() {
+        var layerPop = $('#statementLayerPopup');
+        layerPop.css('position', 'fixed');
+        layerPop.fadeOut('fast');
+        $('#overlayLayer').fadeOut('slow');
+		this.isOpen = false;
+    },
+    
+    /**
+     * Wyświetlenie potwierdzenia
+     * @param {string} description Opis użyty w komunikacie
+     * @param {string} title Nagłówek warstwy
+     * @param {string} actionType Typ akcji, jaka ma zostać wykonana po potwierdzeniu (submitForm, goToURL, functionCall)
+     * @param {string} actionObj Obiekt, na którym ma zostać wywołana akcja (id formularza, adres URL, funkcja)
+     * @param {boolean} hideOnConfirm Czy potwierdzenie ma chować warstwę (domyślnie) czy też nie
+     */
+    confirmation: function(description, title, actionType, actionObj, hideOnConfirm) {
+        
+        var param = null;
+        switch(actionType) {
+            case "submitForm":
+                param = "$('#"+actionObj+"').submit(); return false;";
+                break;
+            case "goToURL":
+                param = "location.href='" + actionObj + "';";
+                break;
+            case "functionCall":
+                param = actionObj + ";";
+                break;
+        }
+
+        hide = (hideOnConfirm === undefined || hideOnConfirm === true) ? "layer.hide(); " : "";
+
+        var confirm = "<span id=\"confirmBtn\"><button class=\"btn btn-default\" onclick=\""+hide+param+"\">"+this.getLabel("confirm")+"</button></span>"; 
+        
+        var cancel = "<button class=\"btn btn-default\" onclick=\"layer.hide(); return false; \">"+this.getLabel("cancel")+"</button>";
+        
+        var buttons = [confirm, cancel];
+        
+        this.set(description, null, title, buttons);
+    }
+};
+
+/**
+ * Zamykanie warstw przyciskiem ESC
+ */
+$(document).keyup(function(e) {
+	if (e.keyCode === 27) {
+		layer.hide();
+	}
+});
+
+$(document).on('resize', function (e) {
+	if (layer.isOpen) {
+		layer.hide();
+	}
+});

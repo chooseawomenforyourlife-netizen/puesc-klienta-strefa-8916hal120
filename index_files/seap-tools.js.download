@@ -1,0 +1,21 @@
+
+function seapReplaceTags(el) {
+	$(el).find('[data-fix-tag]').each(function() {
+		seapReplaceTags(this);
+	});
+	
+	var tag = $(el).attr('data-fix-tag');
+	var attrs = "", al = el.attributes;
+	
+	for (var i = 0; i < al.length; ++i) {
+		var n = al[i].nodeName, v = al[i].nodeValue;
+		if (n == 'data-fix-tag') continue;
+		attrs+=" "+n+'="'+v+'"';
+	}
+
+	var html = $(el).html();
+	$(el).replaceWith('<' + tag + attrs + '>' + html + '</' + tag + '>');
+}
+$('[data-fix-tag]').each(function() {
+	seapReplaceTags(this);
+});
